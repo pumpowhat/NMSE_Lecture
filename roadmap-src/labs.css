@@ -97,3 +97,22 @@
 .sq-row.off,.sq-note.off{opacity:.12}.sq-row.cur .sq-arrow{border-color:var(--done-border);border-top-width:3px}
 .meter{height:12px;border-radius:99px;background:var(--chip);overflow:hidden}.meter i{display:block;height:100%;background:var(--done-border);transition:width .25s}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+
+/* học theo từng slide */
+.sl-jump{margin:0 0 14px}.sl-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:0 0 12px}
+.slw{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:20px;padding:20px 0;border-top:1px solid var(--hair);align-items:start}
+.slw.noim{grid-template-columns:1fr}
+.sl-im{display:grid;gap:8px;position:sticky;top:70px}
+.sl-i{position:relative;padding:0;border:1px solid var(--hair);border-radius:8px;overflow:hidden;background:#fff;cursor:zoom-in;display:block;width:100%}
+.sl-i img{display:block;width:100%;height:auto}.sl-i span{position:absolute;left:6px;top:6px;background:rgba(0,0,0,.65);color:#fff;font:600 11px/1 'JetBrains Mono',monospace;padding:4px 6px;border-radius:5px}
+.sl-i:focus-visible{outline:3px solid var(--line)}
+.sl-h,.slw{scroll-margin-top:72px}
+.sl-im.two,.sl-im:has(.sl-i:nth-child(3)){grid-template-columns:1fr 1fr}
+.sl-t h3{margin:0 0 6px;font-size:18px}.sl-t h3 small{display:block;font:600 12px/1.6 'JetBrains Mono',monospace;color:var(--line)}
+.sl-t{min-width:0}.sl-b>:first-child{margin-top:0}.sl-b table{font-size:14px;display:block;overflow-x:auto;width:max-content;max-width:100%}
+.slhide .sl-b{position:relative;cursor:pointer}.slhide .sl-b>*{visibility:hidden}.slhide .sl-b::after{content:'Tự giảng thành lời, rồi bấm để xem';position:absolute;inset:0;border:2px dashed var(--hair);border-radius:8px;display:grid;place-items:center;color:var(--ink-3);font-size:14px;text-align:center;padding:8px}
+.slhide .sl-b.show{cursor:auto}.slhide .sl-b.show>*{visibility:visible}.slhide .sl-b.show::after{display:none}
+.lbx{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:99;display:grid;grid-template-rows:1fr auto;place-items:center;padding:14px;gap:10px}
+.lbx img{max-width:100%;max-height:calc(100vh - 90px);border-radius:6px;background:#fff}.lbx div{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;color:#fff}
+.lbx a{color:#9cc3ff}
+@media (max-width:760px){.slw{grid-template-columns:1fr;gap:12px}.sl-im{position:static}}

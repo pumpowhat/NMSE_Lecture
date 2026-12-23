@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Gộp shell.html + các file nội dung (*.md) thành một index.html duy nhất."""
-import html, json, re, sys, pathlib
+import html, json, re, sys, pathlib, zipfile
 
 HERE = pathlib.Path(__file__).parent
 OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HERE.parent / "index.html"
@@ -180,6 +180,42 @@ for f in sorted(HERE.glob('[0-9]*.md')):
             q, _, a = qa.partition('\nA:')
             meta['quiz'].append([inline(q.strip()), inline(a.strip())])
         topics.append(meta)
+
+# phần "Học theo từng slide": slides/<deck>.md ghép vào cuối bài; mọi slide phải được giảng hoặc khai báo bỏ qua (dòng x)
+DECKS = {'00': '00-Intro.pdf', '01': '01-Overview.pdf', '02': '02- Process.pdf', '03': '03-ProjectManagement.pdf', '04': '04- RequirementEngineering.pdf',
+         '05': '05-Modeling.pdf', '06': '06-Architectural Design.pdf', '07': '07-OODesign.pdf', '08': '08-UserInterface.pdf', '09': '09-Testing.pdf', '10': '10-AgileMethod.pdf'}
+# bản pptx năm nay: không kết xuất được cả slide, nên chỉ có các hình trích từ slide (slides-img/pN/<slide>[-k].webp)
+PPTX = {'p1': 'S/01-Overview-Part 2.pptx', 'p2': 'S/Quy trinh phan mem.pptx', 'p3': 'S/Quan ly du an.pptx', 'p4': 'S/Quan ly yeu cau.pptx', 'p5': 'S/mo hinh hoa.pptx',
+        'p6': 'S/thiet ke kien truc.pptx', 'p7': 'D/Architecture/Software Design.pptx', 'p9': 'S/Testing With AI Assist.pptx'}
+walk, by_id = {}, {t['id']: t for t in topics}
+for key, pdf in {**DECKS, **PPTX}.items():
+    f, px, imd = HERE / 'slides' / f'{key}.md', key in PPTX, OUT.parent / 'slides-img' / key
+    src = DIRS[pdf[:2]] + pdf[2:] if px else DIRS['S/'] + pdf
+    total = sum(1 for n in zipfile.ZipFile(OUT.parent / src).namelist() if re.fullmatch(r'ppt/slides/slide\d+\.xml', n)) if px else len(list(imd.glob('*.webp')))
+    if not f.exists(): print(f'CHƯA GIẢNG deck {key}: {total} slide'); continue
+    seen, text = set(), f.read_text(encoding='utf8')
+    for m in re.findall(r'^x (.+)$', text, re.M): seen |= {int(x) for x in m.split()}
+    for block in re.split(r'^@ ', text, flags=re.M)[1:]:
+        tid, _, rest = block.partition('\n'); tid = tid.strip()
+        assert tid in by_id, f'slides/{key}.md: không có bài {tid}'
+        for part in re.split(r'^# ', rest, flags=re.M)[1:]:
+            head, _, txt = part.partition('\n'); rng, _, title = head.partition(' ')
+            nums = []
+            for r in rng.split(','):
+                a, _, b = r.partition('-'); nums += range(int(a), int(b or a) + 1)
+            assert max(nums) <= total, f'{key}: slide {rng} vượt quá {total}'
+            if seen & set(nums): print(f'GIẢNG LẶP deck {key}:', sorted(seen & set(nums)))
+            seen |= set(nums)
+            pics = [(n, p) for n in nums for p in ([f'{n}.webp'] + [f'{n}-{k}.webp' for k in range(2, 6)] if px else [f'{n}.webp']) if (imd / p).exists()]
+            imgs = ''.join(f'<button class="sl-i" data-k="{key}" data-n="{n}" data-pdf="{html.escape(src)}{"" if px else f"#page={n}"}"><img loading="lazy"{"" if px else ' width="960" height="720"'} src="slides-img/{key}/{p}" alt="Slide {n}, {html.escape(title)}"><span>{n}</span></button>' for n, p in pics)
+            tag = 'Slide ' + rng.replace('-', '–') + (' · ' + inline(pathlib.Path(src).name) if px else '')
+            walk.setdefault(tid, []).append((key, nums, f'<section class="slw{"" if pics else " noim"}">' + (f'<div class="sl-im{" two" if key == "p6" and len(pics) == 2 else ""}">{imgs}</div>' if pics else '') + f'<div class="sl-t"><h3><small>{tag}</small>{inline(title)}</h3><div class="sl-b">{md(txt)}</div></div></section>'))
+    miss = sorted(set(range(1, total + 1)) - seen)
+    if miss: print(f'CHƯA GIẢNG deck {key}:', miss)
+for tid, w in walk.items():
+    n = sum(len(x[1]) for x in w)
+    by_id[tid]['body'] = f'<p class="sl-jump"><button class="lb" data-sljump>↓ Học theo từng slide ({n} slide kèm lời giảng)</button></p>' + by_id[tid]['body'] + \
+        f'<h2 class="sl-h">Học theo từng slide</h2><div class="sl-bar"><span class="muted">{n} slide của thầy cô. Bấm ảnh để phóng to.</span><button class="lb" data-slhide>Ẩn lời giảng để tự giảng lại</button></div>' + ''.join(x[2] for x in w)
 
 # kiểm tra đường dẫn tới slide / trang có sẵn
 root = OUT.parent

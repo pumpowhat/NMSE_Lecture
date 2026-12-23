@@ -9,12 +9,28 @@ const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { cons
 const fmt = (x, d = 1) => Number(x).toLocaleString('vi-VN', {maximumFractionDigits: d});
 const slider = (id, label, min, max, val, step = 1) => `<div class="sl"><label for="${id}">${label}</label><input type="range" id="${id}" min="${min}" max="${max}" value="${val}" step="${step}"><b id="${id}v"></b></div>`;
 
+function zoomSlide(L, i) {
+  const d = document.createElement('div'); d.className = 'lbx'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Xem slide');
+  d.innerHTML = '<img alt=""><div><button class="lb" data-p>◀ Trước</button><span></span><button class="lb" data-n>Sau ▶</button><a target="_blank" rel="noopener">Mở file gốc</a><button class="lb" data-x>Đóng (Esc)</button></div>';
+  const show = () => { const b = L[i], m = $q(b, 'img'); $q(d, 'img').src = m.src; $q(d, 'img').alt = m.alt; $q(d, 'span').textContent = `Slide ${b.dataset.n} (${i + 1}/${L.length})`; $q(d, 'a').href = encodeURI(b.dataset.pdf); $q(d, '[data-p]').disabled = !i; $q(d, '[data-n]').disabled = i === L.length - 1; };
+  const go = k => { if (L[i + k]) { i += k; show(); } };
+  const close = () => { d.remove(); removeEventListener('keydown', key, true); removeEventListener('hashchange', close); L[i].focus({preventScroll: true}); L[i].scrollIntoView({block: 'nearest'}); };
+  const key = e => { if (e.key === 'Escape') close(); else if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1); else return; e.preventDefault(); e.stopPropagation(); };
+  d.onclick = e => { if (e.target === d || e.target.closest('[data-x]')) close(); else if (e.target.closest('[data-p]')) go(-1); else if (e.target.closest('[data-n]')) go(1); };
+  addEventListener('keydown', key, true); addEventListener('hashchange', close); show(); document.body.append(d); $q(d, '[data-x]').focus();
+}
 function mountLabs(root) {
   $a(root, '.lab').forEach(n => { const f = LABS[n.dataset.lab]; if (f) f($q(n, '.lab-b'), n.dataset.src || ''); });
   $a(root, '.tabs').forEach(t => {
     const b = $a(t, ':scope > .tb-bar > .tb-b'), p = $a(t, ':scope > .tb-p');
     b.forEach((x, i) => x.onclick = () => { b.forEach((y, k) => y.classList.toggle('on', k === i)); p.forEach((y, k) => y.classList.toggle('on', k === i)); });
   });
+  /* học theo từng slide */
+  const sj = $q(root, '[data-sljump]'); if (sj) sj.onclick = () => $q(root, '.sl-h').scrollIntoView({behavior: 'smooth'});
+  const hd = $q(root, '[data-slhide]'); if (hd) hd.onclick = () => { const on = root.classList.toggle('slhide'); $a(root, '.sl-b').forEach(b => b.classList.remove('show')); hd.textContent = on ? 'Hiện lại lời giảng' : 'Ẩn lời giảng để tự giảng lại'; };
+  root.classList.remove('slhide');
+  $a(root, '.sl-b').forEach(b => b.addEventListener('click', () => { if (root.classList.contains('slhide')) b.classList.add('show'); }));
+  const si = $a(root, '.sl-i'); si.forEach((b, i) => b.onclick = () => zoomSlide(si, i));
   /* sơ đồ tuần tự: thêm nút xem từng bước */
   $a(root, 'figure.seq').forEach(f => {
     const rows = $a(f, '.sq-body > .sq-row, .sq-body > .sq-note'); let k = rows.length;
@@ -288,7 +304,7 @@ LABS.cpm = (box, src) => {
 
 /* ================= ƯỚC LƯỢNG ================= */
 LABS.cone = box => {
-  const S = [['Nghiên cứu khả thi', 4, .25], ['Yêu cầu', 2, .5], ['Thiết kế', 1.5, .67], ['Viết mã', 1.2, .85], ['Bàn giao', 1, 1]];
+  const S = [['Khả thi', 4, .25], ['Yêu cầu', 2, .5], ['Thiết kế', 1.5, .67], ['Viết mã', 1.2, .85], ['Bàn giao', 1, 1]];
   box.innerHTML = slider('cx', 'Ước lượng ban đầu (người-tháng)', 5, 100, 20, 5) + slider('cs', 'Đang ở giai đoạn', 0, 4, 0) + `<svg viewBox="0 0 640 230"></svg><div class="linfo"></div><p class="muted">Hai mốc 4x–0,25x (khả thi) và x (bàn giao) lấy từ slide 26; các mốc giữa là giá trị minh họa.</p>`;
   const up = () => { const x = +$q(box, '#cx').value, s = +$q(box, '#cs').value; $q(box, '#cxv').textContent = x; $q(box, '#csv').textContent = `${s + 1}/5`; const Y = m => 115 - Math.log2(m) * 48, X = i => 60 + i * 135; $q(box, 'svg').innerHTML = `<polygon points="${S.map((a, i) => `${X(i)},${Y(a[1])}`).join(' ')} ${[...S].reverse().map((a, i) => `${X(4 - i)},${Y(a[2])}`).join(' ')}" fill="var(--doing)" stroke="var(--accent)" stroke-width="2"/><path d="M60,115 H600" stroke="var(--ink-3)" stroke-dasharray="4 4"/>${[4, 2, 1, .5, .25].map(m => `<text x="50" y="${Y(m) + 4}" text-anchor="end" font-size="12" fill="var(--ink-3)">${String(m).replace('.', ',')}x</text>`).join('')}${S.map((a, i) => `<text x="${X(i)}" y="226" text-anchor="${i === 0 ? 'start' : i === 4 ? 'end' : 'middle'}" font-size="12" font-weight="${i === s ? 800 : 400}" fill="var(--ink)">${a[0]}</text>`).join('')}<path d="M${X(s)},${Y(S[s][1])} V${Y(S[s][2])}" stroke="#dc2626" stroke-width="5" stroke-linecap="round"/>`; $q(box, '.linfo').innerHTML = `Ở giai đoạn <b>${S[s][0]}</b>, con số “${x}” thực ra nghĩa là từ <b>${fmt(x * S[s][2])}</b> đến <b>${fmt(x * S[s][1])}</b> người-tháng.`; };
   $a(box, 'input').forEach(i => i.oninput = up); up();
